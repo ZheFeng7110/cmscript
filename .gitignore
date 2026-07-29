@@ -1,0 +1,12 @@
+.idea/
+.vscode/
+
+build/
+build-*/
+build_*/
+cmake-build-*/
+
+**/target/
+.mcpp-bmi/
+.mcpp/
+**/compile_commands.json

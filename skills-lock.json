@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "mcpp-usage": {
+      "source": "mcpp-community/mcpp",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/mcpp-usage/SKILL.md",
+      "computedHash": "27c4887ca5b771df512ddd6449305ae017edf9351b18a17f322af5568d22ad6d"
+    }
+  }
+}

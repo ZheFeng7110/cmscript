@@ -1,0 +1,8 @@
+[package]
+name        = "cmscript"
+version     = "0.0.0"
+description = "A CMake script runner developed by C++23"
+license     = "MIT"
+
+[dependencies]
+ccc = { git = "https://github.com/ZheFeng7110/ccc", branch = "develop" }
