@@ -6,3 +6,9 @@ version = "develop"
 source  = "git+https://github.com/ZheFeng7110/ccc#branch=develop@584894315b7a4fe4d7957d3c29dc4052b8012860"
 hash    = "fnv1a:67a175539cd8d930"
 
+[package."neargye.magic_enum"]
+namespace = "neargye"
+version = "0.9.8"
+source  = "index+neargye@0.9.8"
+hash    = "fnv1a:e3268737dda08ca7"
+

@@ -9,6 +9,7 @@ module;
 
 #include <string>
 #include <algorithm>
+#include <ranges>
 #include <string_view>
 
 export module cms.util;
@@ -37,5 +38,21 @@ template<class... Ts>
 struct overloaded : Ts... {
     using Ts::operator()...;
 };
+
+inline constexpr std::string operator*(const std::string_view lhs, std::integral auto count)
+{
+    if (count <= 0) {
+        return {};
+    }
+
+    std::string result;
+    result.reserve(lhs.size() * count);
+
+    for (; count != 0; --count) {
+        result.append_range(lhs);
+    }
+
+    return result;
+}
 
 }  // namespace cms::util

@@ -12,42 +12,20 @@ module;
 #include <filesystem>
 #include <vector>
 #include <span>
-#include <optional>
 #include <fstream>
 #include <memory>
+#include <ranges>
+#include <stdexcept>
+#include <variant>
+#include <format>
 
-export module cms.app;
+export module cms;
 
-import cms.lexer_parser.scanner;
-import cms.lexer_parser.token;
-
-export namespace cms {
-
-class Version
-{
-public:
-    std::size_t major = 0;
-    std::size_t minor = 0;
-    std::size_t patch = 0;
-
-    [[nodiscard]] std::string versionString() const
-    {
-        return std::format("v{}.{}.{}", major, minor, patch);
-    }
-} inline constexpr version;
-
-}  // namespace cms
+export import cms.lexer_parser;
+export import cms.util;
+export import cms.config;
 
 namespace cms::arg_pase {
-
-export enum class ExitCode : int {
-    Succeed = 0,
-    NoArguments,
-    ErrorArgument,
-    FileNotFound,
-    FileNotOpen,
-    InternalError,
-};
 
 namespace {
 
@@ -85,22 +63,51 @@ Other arguments
     return result;
 }
 
+void reportDebugInfo()
+{
+#ifdef NDEBUG
+#define IN_DEBUG_MODE false
+#else
+#define IN_DEBUG_MODE true
+#endif
+    constexpr bool in_debug_mode = IN_DEBUG_MODE;
+#undef IN_DEBUG_MODE
+
+    if constexpr (in_debug_mode) {
+        std::println("Debug Info: cmscript is running in debug mode.");
+        std::println("    {}", config.to_string());
+    }
+}
+
 }  // namespace
 
-export ExitCode runScript(const std::span<const char> code) noexcept
+export ExitCode runScript(const std::span<const char> code)
 {
+    const auto reportScanFailed = [](std::ranges::input_range auto msgs) {
+        std::println("Error: Scan failed. The following errors were reported:");
+        for (const auto& msg : msgs) {
+            std::println("{}", msg);
+        }
+        std::exit(std::to_underlying(ExitCode::ScannerError));
+    };
+
     auto scanner = std::make_unique<cms::lexer_parser::Scanner>();
 
-    scanner->scan(code);
-
-    for (const auto& e : scanner->tokens()) {
-        std::println("{} ", e);
+    try {
+        scanner->scan(code);
     }
+    catch (const lexer_parser::ScanFailedException&) {
+        reportScanFailed(scanner->errors());
+    }
+    if (scanner->hasErrors()) {
+        reportScanFailed(scanner->errors());
+    }
+
     return ExitCode::Succeed;
 }
 
 export ExitCode runScriptWithFile(const std::string_view script_file_dir_name,
-                                  std::optional<std::span<std::string_view>> unparsed_options = std::nullopt)
+                                  std::span<std::string_view> unparsed_options = {})
 {
     namespace fs = std::filesystem;
 
@@ -125,7 +132,7 @@ export ExitCode runScriptWithFile(const std::string_view script_file_dir_name,
 }
 
 export ExitCode app_main(const int argc, const char* const argv[])
-{
+try {
     if (argc == 1) {
         std::println("{}", helpString());
         return ExitCode::NoArguments;
@@ -170,6 +177,18 @@ export ExitCode app_main(const int argc, const char* const argv[])
 
     std::println("Invalid argument to cmscript. Use `cmscript --help` for help.");
     return ExitCode::ErrorArgument;
+}
+catch (const std::bad_alloc& e) {
+    std::println("Internal Error: Memory allocation failed. {}", e.what());
+    return ExitCode::InternalError;
+}
+catch (const std::exception& e) {
+    std::println("Internal Error: {}", e.what());
+    return ExitCode::InternalError;
+}
+catch (...) {
+    std::println("Internal Error: Unknown exception.");
+    return ExitCode::InternalError;
 }
 
 }  // namespace cms::arg_pase

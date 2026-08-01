@@ -18,6 +18,7 @@ module;
 export module cms.lexer_parser.token;
 
 import cms.util;
+import magic_enum;
 
 export namespace cms::lexer_parser {
 
@@ -25,7 +26,7 @@ enum class TokenType {
     // clang-format off
 
     // Operators
-    LeftParen, RightParen, Hash, LeftBrace, RightBrace,
+    LeftParen, RightParen, Dollar, LeftBrace, RightBrace,
 
     // Literals.
     Identifier, StringLiteral, RawStringLiteral, Number,
@@ -73,31 +74,27 @@ enum class TokenType {
 
 }  // namespace cms::lexer_parser
 
-export std::ostream& operator<<(std::ostream& os, cms::lexer_parser::TokenType type)
-{
-    return os << (int)type;
-}
-
 export {
+    inline std::ostream& operator<<(std::ostream& os, const cms::lexer_parser::TokenType type)
+    {
+        return os << magic_enum::enum_name(type);
+    }
+
     template<>
     struct std::formatter<cms::lexer_parser::TokenType> {
-    private:
-        //std::formatter<int> int_formatter;
-
-    public:
         constexpr auto parse(std::format_parse_context& ctx)
         {
             auto it = ctx.begin();
             if (it != ctx.end() && *it != '}') {
-                throw std::format_error("invalid format for Point");
+                throw std::format_error("invalid format for TokenType");
             }
             return it;
         }
 
         template<typename FormatContext>
-        decltype(auto) format(const cms::lexer_parser::TokenType& t, FormatContext& ctx)
+        auto format(const cms::lexer_parser::TokenType& t, FormatContext& ctx) const
         {
-            return std::format_to(ctx.out(), "TokenType[{}]", static_cast<int>(t));
+            return std::format_to(ctx.out(), "{}", magic_enum::enum_name(t));
         }
     };
 }
@@ -193,7 +190,7 @@ public:
         return std::nullopt;
     }
 
-    friend std::ostream& operator<<(std::ostream& os, const Token& t)
+    friend inline std::ostream& operator<<(std::ostream& os, const Token& t)
     {
         std::visit(
             cms::util::overloaded{
@@ -211,39 +208,30 @@ public:
 export {
     template<>
     struct std::formatter<cms::lexer_parser::Token> {
-    private:
-        //std::formatter<int> int_formatter;
-
-    public:
         constexpr auto parse(std::format_parse_context& ctx)
         {
             auto it = ctx.begin();
             if (it != ctx.end() && *it != '}') {
-                throw std::format_error("invalid format for Point");
+                throw std::format_error("invalid format for Token");
             }
             return it;
         }
 
         template<typename FormatContext>
-        decltype(auto) format(const cms::lexer_parser::Token& t, FormatContext& ctx)
+        auto format(const cms::lexer_parser::Token& t, FormatContext& ctx) const
         {
-            return std::visit<decltype(ctx.out())>(
-                cms::util::overloaded{
-                    [&t, &ctx](const std::nullptr_t&) {
-                        return std::vformat_to(ctx.out(), "Token[Type = {}]", std::make_format_args(t.type_));
-                    },
-                    [&t, &ctx](const int& i) {
-                        return std::vformat_to(ctx.out(),
-                                               "Token[Type = {}, Value = {}]",
-                                               std::make_format_args(t.type_, i));
-                    },
-                    [&t, &ctx](const std::string& s) {
-                        return std::vformat_to(ctx.out(),
-                                               "Token[Type = {}, Value = \"{}\"]",
-                                               std::make_format_args(t.type_, s));
-                    },
-                },
-                t.value_);
+            return std::visit(cms::util::overloaded{
+                                  [&t, &ctx](const std::nullptr_t&) {
+                                      return std::format_to(ctx.out(), "Token[Type = {}]", t.type_);
+                                  },
+                                  [&t, &ctx](const int& i) {
+                                      return std::format_to(ctx.out(), "Token[Type = {}, Value = {}]", t.type_, i);
+                                  },
+                                  [&t, &ctx](const std::string& s) {
+                                      return std::format_to(ctx.out(), "Token[Type = {}, Value = \"{}\"]", t.type_, s);
+                                  },
+                              },
+                              t.value_);
         }
     };
 }

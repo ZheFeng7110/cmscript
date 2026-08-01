@@ -3,7 +3,7 @@
  * @brief
  */
 
-import cms.app;
+import cms;
 import ccc.pipe_operator_helper;
 
 int main(int argc, char* argv[])
