@@ -4,6 +4,21 @@ version     = "0.0.0"
 description = "A CMake script runner developed by C++23"
 license     = "MIT"
 
+[features]
+default = ["app"]
+app = []
+
+[lib]
+path = "src/cms.cppm"
+
+[targets."libcmscript"]
+kind = "lib"
+
+[targets."cmscript"]
+kind = "bin"
+main = "src/main.cpp"
+required_features = ["app"]
+
 [dependencies]
 "neargye.magic_enum" = "0.9.8"
 ccc = { git = "https://github.com/ZheFeng7110/ccc", branch = "develop" }
