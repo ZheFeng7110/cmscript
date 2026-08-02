@@ -15,7 +15,7 @@ mcpp clean && mcpp build  # 完整清理后重新构建
 mcpp toolchain list     # 检查/排障工具链
 ```
 
-mcpp 自动从 `src/` 推断构建目标 — `mcpp.toml` 中无需显式配置 `[targets]`。
+mcpp 的使用参考技能 `./.agents/skills/mcpp-usage`
 
 ## 代码风格
 
@@ -25,7 +25,6 @@ mcpp 自动从 `src/` 推断构建目标 — `mcpp.toml` 中无需显式配置 `
 - 不排序 include — **禁止**添加 `#include` 排序注释
 - 函数大括号另起一行；控制流大括号同行
 
-## 架构
+## 目前状态
 
-- `src/main.cpp` — 唯一入口（bin 目标）
-- `tests/` — 测试目录（使用 mcpp `[[test]]` 编译单元，或在 `[targets.<name>]` 中设置 `kind = "test"`）
+该项目为练习项目，智能体不能直接生成代码，只能辅助分析问题或回答问题
