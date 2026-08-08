@@ -10,5 +10,5 @@ int main(int argc, char* argv[])
 {
     using namespace ccc::pipe_operator_helper;
 
-    return cms::arg_pase::app_main(argc, argv) > cast_to<int>();
+    return cms::arg_pase::app_main(argc, argv) > to_underlying();
 }

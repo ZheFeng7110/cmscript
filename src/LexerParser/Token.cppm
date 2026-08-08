@@ -5,18 +5,9 @@
 
 module;
 
-#include <algorithm>
-#include <unordered_map>
-#include <optional>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <string>
-#include <format>
-#include <iostream>
-
 export module cms.lexer_parser.token;
 
+import std;
 import cms.util;
 import magic_enum;
 
@@ -66,6 +57,15 @@ enum class TokenType {
     SiteName,
     VariableWatch,
 
+    // Keywords for if
+    Command, Defined, Diagnostic, Exists, Policy, Target, Test,
+    IsReadable, IsWritable, IsExecutable, IsDirectory, IsSymlink, IsAbsolute,
+    Matches, Less, Greater, Equal, LessEqual, GreaterEqual, Strless, Strgreater,
+    Strequal, StrlessEqual, StrgreaterEqual,
+    VersionLess, VersionGreater, VersionEqual, VersionLessEqual, VersionGreaterEqual,
+    PathEqual, InList, IsNewerThan,
+    Not, And, Or,
+
     // Special
     Eof, EndLine,
 
@@ -82,7 +82,7 @@ export {
 
     template<>
     struct std::formatter<cms::lexer_parser::TokenType> {
-        constexpr auto parse(std::format_parse_context& ctx)
+        inline constexpr auto parse(std::format_parse_context& ctx)
         {
             auto it = ctx.begin();
             if (it != ctx.end() && *it != '}') {
@@ -92,7 +92,7 @@ export {
         }
 
         template<typename FormatContext>
-        auto format(const cms::lexer_parser::TokenType& t, FormatContext& ctx) const
+        inline auto format(const cms::lexer_parser::TokenType& t, FormatContext& ctx) const
         {
             return std::format_to(ctx.out(), "{}", magic_enum::enum_name(t));
         }
@@ -167,22 +167,59 @@ private:
                 {"set_property", TokenType::SetProperty},
                 {"site_name", TokenType::SiteName},
                 {"variable_watch", TokenType::VariableWatch},
+
+                // Keywords for if
+                {"command", TokenType::Command},
+                {"defined", TokenType::Defined},
+                {"diagnostic", TokenType::Diagnostic},
+                {"exists", TokenType::Exists},
+                {"policy", TokenType::Policy},
+                {"target", TokenType::Target},
+                {"test", TokenType::Test},
+                {"is_readable", TokenType::IsReadable},
+                {"is_writable", TokenType::IsWritable},
+                {"is_executable", TokenType::IsExecutable},
+                {"is_directory", TokenType::IsDirectory},
+                {"is_symlink", TokenType::IsSymlink},
+                {"is_absolute", TokenType::IsAbsolute},
+                {"matches", TokenType::Matches},
+                {"less", TokenType::Less},
+                {"greater", TokenType::Greater},
+                {"equal", TokenType::Equal},
+                {"less_equal", TokenType::LessEqual},
+                {"greater_equal", TokenType::GreaterEqual},
+                {"strless", TokenType::Strless},
+                {"strgreater", TokenType::Strgreater},
+                {"strequal", TokenType::Strequal},
+                {"strless_equal", TokenType::StrlessEqual},
+                {"strgreater_equal", TokenType::StrgreaterEqual},
+                {"version_less", TokenType::VersionLess},
+                {"version_greater", TokenType::VersionGreater},
+                {"version_equal", TokenType::VersionEqual},
+                {"version_less_equal", TokenType::VersionLessEqual},
+                {"version_greater_equal", TokenType::VersionGreaterEqual},
+                {"path_equal", TokenType::PathEqual},
+                {"in_list", TokenType::InList},
+                {"is_newer_than", TokenType::IsNewerThan},
+                {"not", TokenType::Not},
+                {"and", TokenType::And},
+                {"or", TokenType::Or},
             };
 
 public:
-    Token(const TokenType type, LiteralValue&& value) : type_(type), value_(std::move(value)) {}
+    inline Token(const TokenType type, LiteralValue&& value) : type_(type), value_(std::move(value)) {}
 
-    [[nodiscard]] TokenType type() const noexcept
+    [[nodiscard]] inline TokenType type() const noexcept
     {
         return type_;
     }
 
-    [[nodiscard]] const LiteralValue& value() const noexcept
+    [[nodiscard]] inline const LiteralValue& value() const noexcept
     {
         return value_;
     }
 
-    static std::optional<TokenType> paseKeyWords(const std::string_view str)
+    static inline std::optional<TokenType> paseKeyWords(const std::string_view str)
     {
         if (const auto it = keywords_map_.find(str); it != keywords_map_.end()) {
             return it->second;
@@ -208,7 +245,7 @@ public:
 export {
     template<>
     struct std::formatter<cms::lexer_parser::Token> {
-        constexpr auto parse(std::format_parse_context& ctx)
+        inline constexpr auto parse(std::format_parse_context& ctx)
         {
             auto it = ctx.begin();
             if (it != ctx.end() && *it != '}') {
@@ -218,7 +255,7 @@ export {
         }
 
         template<typename FormatContext>
-        auto format(const cms::lexer_parser::Token& t, FormatContext& ctx) const
+        inline auto format(const cms::lexer_parser::Token& t, FormatContext& ctx) const
         {
             return std::visit(cms::util::overloaded{
                                   [&t, &ctx](const std::nullptr_t&) {

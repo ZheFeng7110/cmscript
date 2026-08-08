@@ -5,21 +5,11 @@
 
 module;
 
-#include <cstddef>
-#include <cctype>
 #include <cassert>
-
-#include <algorithm>
-#include <span>
-#include <string>
-#include <vector>
-#include <variant>
-#include <format>
-#include <utility>
-#include <exception>
 
 export module cms.lexer_parser.scanner;
 
+import std;
 import cms.config;
 import cms.util;
 import cms.lexer_parser.token;
@@ -29,7 +19,7 @@ export namespace cms::lexer_parser {
 class ScanFailedException : public std::exception
 {
 public:
-    [[nodiscard]] const char* what() const noexcept override
+    [[nodiscard]] inline const char* what() const noexcept override
     {
         return "ScanFailedException";
     }
@@ -46,22 +36,22 @@ private:
     std::vector<Token> tokens_;
     std::vector<std::string> errors_;
 
-    void addToken_(const TokenType type, Token::LiteralValue&& literal_value = nullptr)
+    inline void addToken_(const TokenType type, Token::LiteralValue&& literal_value = nullptr)
     {
         tokens_.emplace_back(type, std::move(literal_value));
     }
 
-    static bool isIdentifierChar_(const CodeIterator_ c) noexcept
+    static inline bool isIdentifierChar_(const CodeIterator_ c) noexcept
     {
         return std::isalnum(*c) || *c == '_' || *c == '-';
     }
 
-    static bool isParenChar_(const CodeIterator_ c) noexcept
+    static inline bool isParenChar_(const CodeIterator_ c) noexcept
     {
         return *c == '(' || *c == ')';
     }
 
-    static int isNewlineChar_(const CodeIterator_ c, const CodeIterator_ end) noexcept
+    static inline int isNewlineChar_(const CodeIterator_ c, const CodeIterator_ end) noexcept
     {
         const bool is_cr = (*c == '\r');
         const bool is_lf = (*c == '\n');
@@ -378,22 +368,22 @@ public:
         addToken_(TokenType::Eof);
     }
 
-    [[nodiscard]] std::span<const Token> tokens() const noexcept
+    [[nodiscard]] inline std::span<const Token> tokens() const noexcept
     {
         return tokens_;
     }
 
-    [[nodiscard]] std::span<const std::string> errors() const noexcept
+    [[nodiscard]] inline std::span<const std::string> errors() const noexcept
     {
         return errors_;
     }
 
-    [[nodiscard]] bool hasErrors() const noexcept
+    [[nodiscard]] inline bool hasErrors() const noexcept
     {
         return !errors_.empty();
     }
 
-    Scanner()  // NOLINT(*-use-equals-default, *-pro-type-member-init)
+    inline Scanner()  // NOLINT(*-use-equals-default, *-pro-type-member-init)
     {
         tokens_.reserve(512);
         errors_.reserve(4);

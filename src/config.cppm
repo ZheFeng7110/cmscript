@@ -5,10 +5,9 @@
 
 module;
 
-#include <string>
-#include <format>
-
 export module cms.config;
+
+import std;
 
 export namespace cms {
 

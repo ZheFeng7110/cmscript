@@ -5,25 +5,13 @@
 
 module;
 
-#include <format>
-#include <print>
-#include <string>
-#include <string_view>
-#include <filesystem>
-#include <vector>
-#include <span>
-#include <fstream>
-#include <memory>
-#include <ranges>
-#include <stdexcept>
-#include <variant>
-#include <format>
-
 export module cms;
 
 export import cms.lexer_parser;
 export import cms.util;
 export import cms.config;
+
+import std;
 
 namespace cms::arg_pase {
 
