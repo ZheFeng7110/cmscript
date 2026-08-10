@@ -251,30 +251,52 @@ public:
         }
         return std::nullopt;
     }
-
-    friend inline std::ostream& operator<<(std::ostream& os, const Token& t)
-    {
-        std::visit(cms::util::overloaded{
-                       [&os, &t](const std::nullptr_t&) {
-                           os << "Token[Type = " << t.type_ << ", Line:Col = " << t.line_ << ':' << t.col_ << "]";
-                       },
-                       [&os, &t](const int& i) {
-                           os << "Token[Type = " << t.type_ << ", Value = " << i << ", Line:Col = " << t.line_ << ':'
-                              << t.col_ << "]";
-                       },
-                       [&os, &t](const std::string& s) {
-                           os << "Token[Type = " << t.type_ << ", Value = \"" << s << ", Line:Col = " << t.line_ << ':'
-                              << t.col_ << "\"]";
-                       },
-                   },
-                   t.value_);
-        return os;
-    }
 };
 
 }  // namespace cms::lexer_parser
 
 export {
+    inline std::ostream& operator<<(std::ostream& os, const cms::lexer_parser::Token::LiteralValue& v)
+    {
+        std::visit(cms::util::overloaded{
+                       [&](const std::nullptr_t&) { os << "null"; },
+                       [&](const int& i) { os << i; },
+                       [&](const std::string& s) { os << std::quoted(s); },
+                   },
+                   v);
+        return os;
+    }
+
+    inline std::ostream& operator<<(std::ostream& os, const cms::lexer_parser::Token& t)
+    {
+        os << "Token[Type = " << t.type() << ", Value = " << t.value() << ", Line:Col = " << t.line() << ':' << t.col()
+           << "]";
+        return os;
+    }
+
+    template<>
+    struct std::formatter<cms::lexer_parser::Token::LiteralValue> {
+        inline constexpr auto parse(std::format_parse_context& ctx)
+        {
+            auto it = ctx.begin();
+            if (it != ctx.end() && *it != '}') {
+                throw std::format_error("invalid format for cms::lexer_parser::Token::LiteralValue");
+            }
+            return it;
+        }
+
+        template<typename FormatContext>
+        inline auto format(const cms::lexer_parser::Token::LiteralValue& v, FormatContext& ctx) const
+        {
+            return std::visit(cms::util::overloaded{
+                                  [&](const std::nullptr_t&) { return std::format_to(ctx.out(), "null"); },
+                                  [&](const int& i) { return std::format_to(ctx.out(), "{}", i); },
+                                  [&](const std::string& s) { return std::format_to(ctx.out(), "\"{}\"", s); },
+                              },
+                              v);
+        }
+    };
+
     template<>
     struct std::formatter<cms::lexer_parser::Token> {
         inline constexpr auto parse(std::format_parse_context& ctx)
@@ -289,32 +311,12 @@ export {
         template<typename FormatContext>
         inline auto format(const cms::lexer_parser::Token& t, FormatContext& ctx) const
         {
-            return std::visit(cms::util::overloaded{
-                                  [&t, &ctx](const std::nullptr_t&) {
-                                      return std::format_to(ctx.out(),
-                                                            "Token[Type = {}, Line:Col = {}:{}]",
-                                                            t.type_,
-                                                            t.line_,
-                                                            t.col_);
-                                  },
-                                  [&t, &ctx](const int& i) {
-                                      return std::format_to(ctx.out(),
-                                                            "Token[Type = {}, Value = {}, Line:Col = {}:{}]",
-                                                            t.type_,
-                                                            i,
-                                                            t.line_,
-                                                            t.col_);
-                                  },
-                                  [&t, &ctx](const std::string& s) {
-                                      return std::format_to(ctx.out(),
-                                                            "Token[Type = {}, Value = \"{}\", Line:Col = {}:{}]",
-                                                            t.type_,
-                                                            s,
-                                                            t.line_,
-                                                            t.col_);
-                                  },
-                              },
-                              t.value_);
+            return std::format_to(ctx.out(),
+                                  "Token[Type = {}, Value = {}, Line:Col = {}:{}]",
+                                  t.type_,
+                                  t.value_,
+                                  t.line_,
+                                  t.col_);
         }
     };
 }

@@ -47,4 +47,29 @@ enum class ExitCode : int {
     InternalError,
 };
 
+class TodoException : public std::exception
+{
+private:
+    std::string msg_;
+
+public:
+    explicit TodoException(std::string str) : msg_(str) {}
+
+    const char* what() const noexcept override
+    {
+        return msg_.c_str();
+    }
+};
+
+template<typename... Ts>
+[[noreturn]] inline void TODO(const std::format_string<Ts...> fmt, Ts&&... args)
+{
+    throw TodoException(std::format(fmt, std::forward<Ts>(args)...));
+}
+
+[[noreturn]] inline void TODO()
+{
+    throw TodoException("TodoException");
+}
+
 }  // namespace cms

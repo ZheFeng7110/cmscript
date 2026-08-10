@@ -10,12 +10,6 @@ version = "develop"
 source  = "git+https://github.com/ZheFeng7110/ccc#branch=develop@b3d04e131ccfd0f9fd7e5134f0260dfcfea3bb8a"
 hash    = "fnv1a:9bca0b44ae3aa660"
 
-[package."boost-ext.ut"]
-namespace = "boost-ext"
-version = "2.3.1"
-source  = "index+boost-ext@2.3.1"
-hash    = "fnv1a:f0ef8e454e002644"
-
 [package."neargye.magic_enum"]
 namespace = "neargye"
 version = "0.9.8"

@@ -31,6 +31,8 @@ private:
 protected:
     std::vector<std::string> errors_;
 
+    std::unique_ptr<ast::Expr> ast_root_;
+
 private:
     inline void initBlock_()
     {
@@ -116,6 +118,16 @@ public:
     {
         return errors_;
     }
+
+    inline std::unique_ptr<ast::Expr>& astRoot() noexcept
+    {
+        return ast_root_;
+    }
+
+    inline const std::vector<Token>& tokens() const noexcept
+    {
+        return tokens_;
+    }
 };
 
 class IfParser final : public Parser
@@ -123,7 +135,8 @@ class IfParser final : public Parser
 public:
     friend class Parser;
 
-    using Parser::Parser;
+    inline IfParser(const std::vector<Token>& tokens) : Parser(tokens) {}
+    inline IfParser(std::vector<Token>&& tokens) noexcept : Parser(tokens > move_to()) {}
 
 private:
     std::unique_ptr<ast::Expr> expression()
@@ -135,10 +148,10 @@ private:
     {
         auto expr = unaryLogic();
 
-        if (match({TokenType::And, TokenType::Or})) {
+        while (match({TokenType::And, TokenType::Or})) {
             Token operator_token = previous();
             auto right = unaryLogic();
-            return std::make_unique<ast::BinaryExpr>(expr > move_to(), operator_token > move_to(), right > move_to());
+            expr = std::make_unique<ast::BinaryExpr>(expr > move_to(), operator_token > move_to(), right > move_to());
         }
 
         return expr > move_to();
@@ -167,10 +180,10 @@ private:
             VersionGreater, VersionEqual, VersionLessEqual, VersionGreaterEqual,
             PathEqual,      InList,       IsNewerThan,
         };
-        if (match(matches_token_types)) {
+        while (match(matches_token_types)) {
             Token operator_token = previous();
             auto right = unaryTest();
-            return std::make_unique<ast::BinaryExpr>(expr > move_to(), operator_token > move_to(), right > move_to());
+            expr = std::make_unique<ast::BinaryExpr>(expr > move_to(), operator_token > move_to(), right > move_to());
         }
 
         return expr > move_to();
@@ -205,7 +218,7 @@ private:
 
     std::unique_ptr<ast::Expr> primary()
     {
-        if (match({TokenType::StringLiteral, TokenType::RawStringLiteral, TokenType::Number})) {
+        if (match({TokenType::Identifier, TokenType::StringLiteral, TokenType::RawStringLiteral, TokenType::Number})) {
             Token tk = previous();
             return std::make_unique<ast::ValueExpr>(tk > move_to());
         }
@@ -226,7 +239,10 @@ private:
         throw ParseFailedException();
     }
 
-    void parseImpl() {}
+    void parseImpl()
+    {
+        ast_root_ = expression();
+    }
 };
 
 }  // namespace cms::lexer_parser

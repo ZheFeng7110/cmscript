@@ -9,7 +9,9 @@ export module cms.lexer_parser.expr;
 
 import std;
 import cms.lexer_parser.token;
+import cms.config;
 import ccc.pipe_operator_helper;
+import magic_enum;
 
 namespace {
 using namespace ccc::pipe_operator_helper;
@@ -17,10 +19,19 @@ using namespace ccc::pipe_operator_helper;
 
 export namespace cms::lexer_parser::ast {
 
+enum class PrintStyle {
+    CFunctionCall,
+    Lisp,
+    OperatorInfix,
+    // Tree,
+};
+
 class Expr
 {
 public:
     virtual ~Expr() = default;
+
+    virtual std::string to_string(const PrintStyle = PrintStyle::CFunctionCall) const = 0;
 };
 
 class UnaryExpr final : public Expr
@@ -32,6 +43,18 @@ public:
     }
 
     ~UnaryExpr() override = default;
+
+    std::string to_string(const PrintStyle style = PrintStyle::CFunctionCall) const override
+    {
+        using enum PrintStyle;
+        switch (style) {
+        case CFunctionCall:
+            return std::format("{}( {} )", magic_enum::enum_name(token_.type()), value_->to_string());
+            break;
+        default:
+            cms::TODO();
+        }
+    }
 
 private:
     Token token_;
@@ -48,6 +71,21 @@ public:
 
     ~BinaryExpr() override = default;
 
+    std::string to_string(const PrintStyle style = PrintStyle::CFunctionCall) const override
+    {
+        using enum PrintStyle;
+        switch (style) {
+        case CFunctionCall:
+            return std::format("{}( {}, {} )",
+                               magic_enum::enum_name(operator_.type()),
+                               left_->to_string(),
+                               right_->to_string());
+            break;
+        default:
+            cms::TODO();
+        }
+    }
+
 private:
     std::unique_ptr<Expr> left_;
     Token operator_;
@@ -61,6 +99,18 @@ public:
 
     ~ParenExpr() override = default;
 
+    std::string to_string(const PrintStyle style = PrintStyle::CFunctionCall) const override
+    {
+        using enum PrintStyle;
+        switch (style) {
+        case CFunctionCall:
+            return std::format("<Paren>( {} )", expr_->to_string());
+            break;
+        default:
+            cms::TODO();
+        }
+    }
+
 private:
     std::unique_ptr<Expr> expr_;
 };
@@ -71,6 +121,11 @@ public:
     explicit inline ValueExpr(Token&& value) noexcept : value_(value > move_to()) {}
 
     ~ValueExpr() override = default;
+
+    std::string to_string(const PrintStyle style = PrintStyle::CFunctionCall) const override
+    {
+        return std::format("{}", value_.value());
+    }
 
 private:
     Token value_;

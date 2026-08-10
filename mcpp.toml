@@ -21,5 +21,7 @@ required_features = ["app"]
 
 [dependencies]
 neargye.magic_enum = "0.9.8"
-boost-ext.ut = "2.3.1"
 ccc = { git = "https://github.com/ZheFeng7110/ccc", branch = "develop" }
+
+[dev-dependencies]
+boost-ext.ut = "2.3.1"

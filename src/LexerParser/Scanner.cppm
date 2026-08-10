@@ -416,13 +416,13 @@ public:
         addToken_(TokenType::Eof);
     }
 
-    [[nodiscard]] inline std::span<const Token> tokens() const noexcept
+    [[nodiscard]] inline const std::vector<Token>& tokens() const noexcept
     {
         return tokens_;
     }
-    [[nodiscard]] inline std::vector<Token> tokens() && noexcept
+    [[nodiscard]] inline std::vector<Token>&& tokens() && noexcept
     {
-        return tokens_;
+        return tokens_ > move_to();
     }
 
     [[nodiscard]] inline std::span<const std::string> errors() const noexcept
