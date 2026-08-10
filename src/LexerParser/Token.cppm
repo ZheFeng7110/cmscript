@@ -111,6 +111,8 @@ public:
 private:
     TokenType type_;
     LiteralValue value_;
+    std::size_t line_;
+    std::size_t col_;
 
     static inline const std::
         unordered_map<std::string_view, TokenType, util::StringIgnoreCaseHash, util::EqualIgnoreCase>
@@ -207,7 +209,20 @@ private:
             };
 
 public:
-    inline Token(const TokenType type, LiteralValue&& value) : type_(type), value_(std::move(value)) {}
+    inline Token(const TokenType type, LiteralValue&& value, const std::size_t line, const std::size_t col)
+        : type_(type), value_(std::move(value)), line_(line), col_(col)
+    {
+    }
+
+    inline Token(const Token&) = default;
+
+    inline Token(Token&& other) noexcept
+        : type_(std::move(other.type_)),
+          value_(std::move(other.value_)),
+          line_(std::move(other.line_)),
+          col_(std::move(other.col_))
+    {
+    }
 
     [[nodiscard]] inline TokenType type() const noexcept
     {
@@ -217,6 +232,16 @@ public:
     [[nodiscard]] inline const LiteralValue& value() const noexcept
     {
         return value_;
+    }
+
+    [[nodiscard]] inline std::size_t line() const noexcept
+    {
+        return line_;
+    }
+
+    [[nodiscard]] inline std::size_t col() const noexcept
+    {
+        return col_;
     }
 
     static inline std::optional<TokenType> paseKeyWords(const std::string_view str)
@@ -229,13 +254,20 @@ public:
 
     friend inline std::ostream& operator<<(std::ostream& os, const Token& t)
     {
-        std::visit(
-            cms::util::overloaded{
-                [&os, &t](const std::nullptr_t&) { os << "Token[Type = " << t.type_ << "]"; },
-                [&os, &t](const int& i) { os << "Token[Type = " << t.type_ << ", Value = " << i << "]"; },
-                [&os, &t](const std::string& s) { os << "Token[Type = " << t.type_ << ", Value = \"" << s << "\"]"; },
-            },
-            t.value_);
+        std::visit(cms::util::overloaded{
+                       [&os, &t](const std::nullptr_t&) {
+                           os << "Token[Type = " << t.type_ << ", Line:Col = " << t.line_ << ':' << t.col_ << "]";
+                       },
+                       [&os, &t](const int& i) {
+                           os << "Token[Type = " << t.type_ << ", Value = " << i << ", Line:Col = " << t.line_ << ':'
+                              << t.col_ << "]";
+                       },
+                       [&os, &t](const std::string& s) {
+                           os << "Token[Type = " << t.type_ << ", Value = \"" << s << ", Line:Col = " << t.line_ << ':'
+                              << t.col_ << "\"]";
+                       },
+                   },
+                   t.value_);
         return os;
     }
 };
@@ -259,13 +291,27 @@ export {
         {
             return std::visit(cms::util::overloaded{
                                   [&t, &ctx](const std::nullptr_t&) {
-                                      return std::format_to(ctx.out(), "Token[Type = {}]", t.type_);
+                                      return std::format_to(ctx.out(),
+                                                            "Token[Type = {}, Line:Col = {}:{}]",
+                                                            t.type_,
+                                                            t.line_,
+                                                            t.col_);
                                   },
                                   [&t, &ctx](const int& i) {
-                                      return std::format_to(ctx.out(), "Token[Type = {}, Value = {}]", t.type_, i);
+                                      return std::format_to(ctx.out(),
+                                                            "Token[Type = {}, Value = {}, Line:Col = {}:{}]",
+                                                            t.type_,
+                                                            i,
+                                                            t.line_,
+                                                            t.col_);
                                   },
                                   [&t, &ctx](const std::string& s) {
-                                      return std::format_to(ctx.out(), "Token[Type = {}, Value = \"{}\"]", t.type_, s);
+                                      return std::format_to(ctx.out(),
+                                                            "Token[Type = {}, Value = \"{}\", Line:Col = {}:{}]",
+                                                            t.type_,
+                                                            s,
+                                                            t.line_,
+                                                            t.col_);
                                   },
                               },
                               t.value_);

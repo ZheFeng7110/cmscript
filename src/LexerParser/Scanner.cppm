@@ -13,6 +13,11 @@ import std;
 import cms.config;
 import cms.util;
 import cms.lexer_parser.token;
+import ccc.pipe_operator_helper;
+
+namespace {
+using namespace ccc::pipe_operator_helper;
+}
 
 export namespace cms::lexer_parser {
 
@@ -27,18 +32,35 @@ public:
 
 class Scanner
 {
-public:
+private:
     using CodeIterator_ = std::span<const char>::iterator;
 
-private:
     std::size_t line_ = 1;
+    std::size_t col_ = 1;
 
     std::vector<Token> tokens_;
     std::vector<std::string> errors_;
 
-    inline void addToken_(const TokenType type, Token::LiteralValue&& literal_value = nullptr)
+    inline void switchToNextLine_() noexcept
     {
-        tokens_.emplace_back(type, std::move(literal_value));
+        ++line_;
+        col_ = 1;
+    }
+
+    struct AddTokenCursorOverride_ {
+        std::size_t line;
+        std::size_t col;
+    };
+
+    inline void addToken_(const TokenType type,
+                          Token::LiteralValue&& literal_value = nullptr,
+                          const std::optional<AddTokenCursorOverride_> cursor_override = std::nullopt)
+    {
+        const auto [l, c] = cursor_override.value_or({
+            .line = line_,
+            .col = col_,
+        });
+        tokens_.emplace_back(type, std::move(literal_value), l, c);
     }
 
     static inline bool isIdentifierChar_(const CodeIterator_ c) noexcept
@@ -71,34 +93,36 @@ private:
         return 0;
     }
 
-    bool scanMulChars_(CodeIterator_& current, const CodeIterator_ end)
+    bool scanMulChars_()
     {
         const auto isIdentifier = [this](const CodeIterator_ c) {
             return (isIdentifierChar_(c) || isInParen_()) && *c != ' ' && !isParenChar_(c);
         };
 
-        if (!isIdentifier(current)) {
+        if (!isIdentifier(current_)) {
             return false;
         }
+
+        AddTokenCursorOverride_ cursor_override{line_, col_};
 
         std::string str;
         str.reserve(4);
 
-        for (; current != end && isIdentifier(current); ++current) {
-            str += *current;
+        for (; current_ != end_ && isIdentifier(current_); incraceCurrent_()) {
+            str += *current_;
         }
 
         Token::paseKeyWords(str)
-            .and_then([this](const TokenType type) -> std::optional<TokenType> {
-                addToken_(type);
+            .and_then([this, cursor_override](const TokenType type) -> std::optional<TokenType> {
+                addToken_(type, nullptr, cursor_override);
                 return type;
             })
-            .or_else([this, &str] -> std::optional<TokenType> {
+            .or_else([this, cursor_override, &str] -> std::optional<TokenType> {
                 if (std::ranges::all_of(str, [](const char c) { return std::isdigit(c); })) {
-                    addToken_(TokenType::Number, std::stoi(str));
+                    addToken_(TokenType::Number, std::stoi(str), cursor_override);
                 }
                 else {
-                    addToken_(TokenType::Identifier, std::move(str));
+                    addToken_(TokenType::Identifier, std::move(str), cursor_override);
                 }
                 return std::nullopt;
             });
@@ -106,89 +130,94 @@ private:
         return true;
     }
 
-    bool scanRawString_(CodeIterator_& current, const CodeIterator_ end, bool is_comment)
+    bool scanRawString_(bool is_comment)
     {
-        if (*current != '[') {
+        if (*current_ != '[') {
             return false;
         }
-        ++current;
+        AddTokenCursorOverride_ cursor_override{line_, col_};
+        incraceCurrent_();
 
         int l_equals_operator_count = 0;
-        for (; current != end && *current == '='; ++current) {
+        for (; current_ != end_ && *current_ == '='; incraceCurrent_()) {
             ++l_equals_operator_count;
         }
 
-        if (current == end) {
+        if (current_ == end_) {
             errors_.emplace_back(
-                std::format("Code Error: Unexpected end of code while scanning raw string at line {}. Expected '['",
-                            line_));
+                std::format("Code Error: Unexpected end of code while scanning raw string at {}:{}. Expected '['",
+                            line_,
+                            col_));
             throw ScanFailedException();
         }
-        if (*current != '[') {
+        if (*current_ != '[') {
             errors_.emplace_back(
-                "Code Error: Unexpected end of code while scanning raw string at line {}. Expected '['",
-                line_);
+                std::format("Code Error: Unexpected end of code while scanning raw string at {}:{}. Expected '['",
+                            line_,
+                            col_));
             throw ScanFailedException();
         }
-        ++current;
+        incraceCurrent_();
 
-        const auto scanRightBracket = [this, &current, end, l_equals_operator_count](std::string* content) {
+        const auto scanRightBracket = [this, l_equals_operator_count](std::string* content) {
             using namespace std::string_view_literals;
             using namespace cms::util;
 
-            while (current != end) {
-                if (*current == ']') {
-                    const auto start = current;
-                    ++current;
+            while (current_ != end_) {
+                if (*current_ == ']') {
+                    const auto start = current_;
+                    incraceCurrent_();
 
                     int r_equals_operator_count = 0;
-                    for (; current != end && *current == '='; ++current) {
+                    for (; current_ != end_ && *current_ == '='; incraceCurrent_()) {
                         ++r_equals_operator_count;
                     }
 
-                    if (current == end) {
+                    if (current_ == end_) {
                         errors_.emplace_back(
-                            std::format("Code Error: Unexpected end of code while scanning raw string at line {}. "
+                            std::format("Code Error: Unexpected end of code while scanning raw string at {}:{}. "
                                         "Expected \"]{}]\"",
                                         line_,
+                                        col_,
                                         "="sv * l_equals_operator_count));
                         throw ScanFailedException();
                     }
 
-                    if (*current == ']') {
+                    if (*current_ == ']') {
                         if (l_equals_operator_count == r_equals_operator_count) {
-                            ++current;
+                            incraceCurrent_();
                             return true;
                         }
 
                         if (content != nullptr) {
-                            content->append(start, current + 1);
+                            content->append(start, current_ + 1);
                         }
                     }
 
-                    ++current;
+                    incraceCurrent_();
                 }
-                else if (const auto step = isNewlineChar_(current, end); step > 0) {
-                    ++line_;
+                else if (const auto step = isNewlineChar_(current_, end_); step > 0) {
+                    switchToNextLine_();
 
                     if (content != nullptr) {
-                        content->append(current, current + step);
+                        content->append(current_, current_ + step);
                     }
 
-                    current += step;
+                    incraceCurrent_(step);
                 }
                 else {
                     if (content != nullptr) {
-                        content->push_back(*current);
+                        content->push_back(*current_);
                     }
-                    ++current;
+                    incraceCurrent_();
                 }
             }
 
-            errors_.emplace_back(std::format(
-                "Code Error: Unexpected end of code while scanning raw string at line {}. Expected \"]{}]\"",
-                line_,
-                "="sv * l_equals_operator_count));
+            errors_.emplace_back(
+                std::format("Code Error: Unexpected end of code while scanning raw string at {}:{}. Expected \"]{}]\"",
+                            line_,
+                            col_,
+                            "="sv * l_equals_operator_count));
             throw ScanFailedException();
         };
 
@@ -199,115 +228,119 @@ private:
         std::string content;
         content.reserve(16);
         const auto ret = scanRightBracket(&content);
-        addToken_(TokenType::RawStringLiteral, std::move(content));
+        addToken_(TokenType::RawStringLiteral, std::move(content), cursor_override);
         return ret;
     }
 
-    bool scanComments_(CodeIterator_& current, const CodeIterator_ end)
+    bool scanComments_()
     {
-        if (*current != '#') {
+        if (*current_ != '#') {
             return false;
         }
-        ++current;
+        incraceCurrent_();
 
-        if (scanRawString_(current, end, true)) {
+        if (scanRawString_(true)) {
             return true;
         }
 
-        while (current != end) {
-            if (const auto step = isNewlineChar_(current, end); step > 0) {
-                ++line_;
-                current += step;
+        while (current_ != end_) {
+            if (const auto step = isNewlineChar_(current_, end_); step > 0) {
+                switchToNextLine_();
+                incraceCurrent_(step);
                 break;
             }
-            ++current;
+            incraceCurrent_();
         }
         return true;
     }
 
-    bool scanString_(CodeIterator_& current, const CodeIterator_ end)
+    bool scanString_()
     {
-        if (*current != '\"') {
+        if (*current_ != '\"') {
             return false;
         }
-        ++current;
+        AddTokenCursorOverride_ cursor_override{line_, col_};
+        incraceCurrent_();
 
         std::string content;
         content.reserve(16);
 
-        for (; current != end && *current != '\"' && !isNewlineChar_(current, end); ++current) {
-            if (*current == '\\' && (current + 1 != end)) {
-                if (const auto next = current + 1; *next == '\"') {
+        for (; current_ != end_ && *current_ != '\"' && !isNewlineChar_(current_, end_); incraceCurrent_()) {
+            if (*current_ == '\\' && (current_ + 1 != end_)) {
+                if (const auto next = current_ + 1; *next == '\"') {
                     content.push_back('\"');
-                    ++current;
+                    incraceCurrent_();
                 }
                 else if (*next == 'n' || *next == 't' || *next == 'r' || *next == ';' || *next == '$') {
-                    content.push_back(*current);
-                    ++current;
-                    content.push_back(*current);
+                    content.push_back(*current_);
+                    incraceCurrent_();
+                    content.push_back(*current_);
                 }
                 else if (std::isalnum(*next)) {
                     content.push_back(*next);
-                    ++current;
+                    incraceCurrent_();
                 }
-                else if (const auto step = isNewlineChar_(next, end); step > 0) {
-                    ++line_;
-                    current += step;
+                else if (const auto step = isNewlineChar_(next, end_); step > 0) {
+                    switchToNextLine_();
+                    incraceCurrent_(step);
                 }
                 else if (*next == ' ') {
-                    for (; current != end && *current == ' '; ++current) {
+                    for (; current_ != end_ && *current_ == ' '; incraceCurrent_()) {
                         // do nothing, just skip space
                     }
-                    if (current == end) {
+                    if (current_ == end_) {
                         errors_.emplace_back(
-                            std::format("Code Error: Unexpected end of code while scanning string literal at line {}. "
+                            std::format("Code Error: Unexpected end of code while scanning string literal at {}:{}. "
                                         "Expected '\"'",
-                                        line_));
+                                        line_,
+                                        col_));
                         throw ScanFailedException();
                     }
-                    if (const auto step2 = isNewlineChar_(current, end)) {
+                    if (const auto step2 = isNewlineChar_(current_, end_)) {
                         if (cms::config.strict_mode) {
                             errors_.emplace_back(
                                 std::format("Code Error[--strict]: Should not leave spaces after character \'\\\' in "
                                             "strict mode."));
                         }
-                        ++line_;
-                        current += step2;
+                        switchToNextLine_();
+                        incraceCurrent_(step2);
                     }
                     else {
                         errors_.emplace_back(
-                            std::format("Code Error: Invalid escape sequence '\\{}' at line {}", *current, line_));
-                        ++current;
+                            std::format("Code Error: Invalid escape sequence '\\{}' at {}:{}", *current_, line_, col_));
+                        incraceCurrent_();
                     }
                 }
                 else {
                     errors_.emplace_back(
-                        std::format("Code Error: Invalid escape sequence '\\{}' at line {}", *next, line_));
-                    ++current;
+                        std::format("Code Error: Invalid escape sequence '\\{}' at {}:{}", *next, line_, col_));
+                    incraceCurrent_();
                 }
 
                 // then `++current` in the for statement
             }
             else {
-                content.push_back(*current);
+                content.push_back(*current_);
             }
         }
-        if (current == end) {
-            errors_.emplace_back(std::format(
-                "Code Error: Unexpected end of code while scanning string literal at line {}. Expected '\"'",
-                line_));
+        if (current_ == end_) {
+            errors_.emplace_back(
+                std::format("Code Error: Unexpected end of code while scanning string literal at {}:{}. Expected '\"'",
+                            line_,
+                            col_));
             throw ScanFailedException();
         }
-        if (*current == '\"') {
-            ++current;
-            addToken_(TokenType::StringLiteral, std::move(content));
+        if (*current_ == '\"') {
+            incraceCurrent_();
+            addToken_(TokenType::StringLiteral, std::move(content), cursor_override);
             return true;
         }
 
         errors_.emplace_back(
-            std::format("Code Error: Unexpected end of code while scanning string literal at line {}. Expected '\"'. "
+            std::format("Code Error: Unexpected end of code while scanning string literal at {}:{}. Expected '\"'. "
                         "If you want to split string on multiple lines, use the backslash character '\\'.",
-                        line_));
+                        line_,
+                        col_));
         throw ScanFailedException();
     }
 
@@ -318,11 +351,24 @@ private:
         return paren_depth_ > 0;
     }
 
+private:
+    CodeIterator_ current_;
+    CodeIterator_ end_;
+
+    void incraceCurrent_(std::size_t step = 1) noexcept
+    {
+        current_ += step;
+        col_ += step;
+    }
+
 public:
     void scan(const std::span<const char> code)
     {
-        for (auto it = code.cbegin(); it != code.cend();) {
-            switch (*it) {
+        current_ = code.begin();
+        end_ = code.end();
+
+        while (current_ != end_) {
+            switch (*current_) {
                 // clang-format off
             case ' ': goto sigle_char_fin;
             case '(': addToken_(TokenType::LeftParen); ++paren_depth_; goto sigle_char_fin;
@@ -333,34 +379,36 @@ public:
                 // clang-format on
 
             sigle_char_fin:
-                ++it;
+                incraceCurrent_();
                 break;
             default:
-                if (const auto step = isNewlineChar_(it, code.cend()); step > 0) {
-                    ++line_;
-                    it += step;
+                if (const auto step = isNewlineChar_(current_, code.cend()); step > 0) {
                     if (!isInParen_()) {
                         addToken_(TokenType::EndLine);
                     }
+
+                    switchToNextLine_();
+                    incraceCurrent_(step);
                     break;
                 }
 
-                if (scanComments_(it, code.cend())) {
+                if (scanComments_()) {
                     break;
                 }
-                if (scanRawString_(it, code.cend(), false)) {
+                if (scanRawString_(false)) {
                     break;
                 }
-                if (scanString_(it, code.cend())) {
+                if (scanString_()) {
                     break;
                 }
-                if (scanMulChars_(it, code.cend())) {
+                if (scanMulChars_()) {
                     break;
                 }
 
-                assert(it != code.cend());
-                errors_.emplace_back(std::format("Code Error: Invalid character '{}' at line {}", *it, line_));
-                ++it;
+                assert(current_ != code.cend());
+                errors_.emplace_back(
+                    std::format("Code Error: Invalid character '{}' at {}:{}", *current_, line_, col_));
+                incraceCurrent_();
                 break;
             }
         }
@@ -369,6 +417,10 @@ public:
     }
 
     [[nodiscard]] inline std::span<const Token> tokens() const noexcept
+    {
+        return tokens_;
+    }
+    [[nodiscard]] inline std::vector<Token> tokens() && noexcept
     {
         return tokens_;
     }
