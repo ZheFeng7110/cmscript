@@ -25,3 +25,6 @@ ccc = { git = "https://github.com/ZheFeng7110/ccc", branch = "develop" }
 
 [dev-dependencies]
 boost-ext.ut = "2.3.1"
+
+[toolchain]
+default = "llvm@22.1.8"
